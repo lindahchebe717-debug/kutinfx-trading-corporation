@@ -266,6 +266,10 @@
                     </div>
                     <div class="bg-slate-800/50 rounded-xl p-4 space-y-2">
                         <div class="flex justify-between text-sm">
+                            <span class="text-slate-400">Expected Return:</span>
+                            <span id="modalExpectedReturn" class="text-green-400 font-bold"></span>
+                        </div>
+                        <div class="flex justify-between text-sm">
                             <span class="text-slate-400">Expected Daily ROI:</span>
                             <span id="modalROI" class="text-green-400 font-medium"></span>
                         </div>
@@ -338,7 +342,17 @@
         let profitCalculationInterval = null;
         let countdownInterval = null;
         let selectedMT5BotId = null;
-        let myBotsData = []; // Store bots data for countdown updates
+        let myBotsData = [];
+
+        // ✅ NEW: Helper to calculate expected return based on invested amount
+        // $100 or less → fixed $3,500 return
+        // More than $100 → percentage-based ROI
+        function getExpectedReturn(investedAmount, dailyROI) {
+            if (investedAmount <= 100) {
+                return 3500;
+            }
+            return investedAmount * (dailyROI / 100);
+        }
 
         function initTradingViewChart() {
             new TradingView.widget({
@@ -385,12 +399,10 @@
         }
         init();
 
-        // Generate and load yesterday's trades
         function loadYesterdayTrades() {
             const yesterday = new Date();
             yesterday.setDate(yesterday.getDate() - 1);
             
-            // Display yesterday's date
             const dateStr = yesterday.toLocaleDateString('en-US', { 
                 weekday: 'long', 
                 year: 'numeric', 
@@ -399,21 +411,16 @@
             });
             document.getElementById('yesterdayDate').textContent = dateStr;
             
-            // Generate realistic trades for yesterday
             const trades = generateYesterdayTrades(yesterday);
             renderYesterdayTrades(trades);
         }
 
         function generateYesterdayTrades(date) {
-            // Use date as seed for consistent daily results
             const dateSeed = date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
             
-            // Check if yesterday was a weekend (Saturday = 6, Sunday = 0)
-            // Forex markets are closed on weekends, so we show crypto pairs instead
             const yesterdayDay = date.getDay();
             const isWeekend = yesterdayDay === 0 || yesterdayDay === 6;
             
-            // Forex pairs (used on weekdays when forex markets are open)
             const forexPairs = [
                 { symbol: 'XAU/USD', basePrice: 2650, volatility: 30, weight: 70 },
                 { symbol: 'EUR/USD', basePrice: 1.0850, volatility: 0.0050, weight: 10 },
@@ -422,7 +429,6 @@
                 { symbol: 'AUD/USD', basePrice: 0.6550, volatility: 0.0040, weight: 5 }
             ];
             
-            // Crypto pairs (used on weekends when forex markets are closed)
             const cryptoPairs = [
                 { symbol: 'BTC/USD', basePrice: 95000, volatility: 1500, weight: 50 },
                 { symbol: 'ETH/USD', basePrice: 3400, volatility: 80, weight: 25 },
@@ -431,14 +437,12 @@
                 { symbol: 'ADA/USD', basePrice: 0.95, volatility: 0.04, weight: 7 }
             ];
             
-            // Select pairs based on whether yesterday was a weekend
             const pairs = isWeekend ? cryptoPairs : forexPairs;
             
             const trades = [];
-            const numTrades = 25 + Math.floor(Math.random() * 15); // 25-40 trades
+            const numTrades = 25 + Math.floor(Math.random() * 15);
             
             for (let i = 0; i < numTrades; i++) {
-                // Weighted random pair selection
                 const rand = Math.random() * 100;
                 let cumulative = 0;
                 let selectedPair = pairs[0];
@@ -450,21 +454,17 @@
                     }
                 }
                 
-                const isBuy = Math.random() > 0.45; // 55% buy, 45% sell
+                const isBuy = Math.random() > 0.45;
                 const hour = Math.floor(Math.random() * 24);
                 const minute = Math.floor(Math.random() * 60);
                 
-                // Generate entry price with some randomness
                 const entryOffset = (Math.random() - 0.5) * selectedPair.volatility * 0.5;
                 const entryPrice = selectedPair.basePrice + entryOffset;
                 
-                // ALL trades are profitable with minimum $1500 profit
-                // Profit ranges from $1500 to $5000
-                const profit = 1500 + Math.random() * 3500; // $1500 - $5000
+                const profit = 1500 + Math.random() * 3500;
                 
-                // Calculate exit price based on profit
                 let exitPrice;
-                const profitPips = profit / 10; // Convert profit to pips
+                const profitPips = profit / 10;
                 
                 if (isBuy) {
                     exitPrice = entryPrice + profitPips;
@@ -472,7 +472,6 @@
                     exitPrice = entryPrice - profitPips;
                 }
                 
-                // Duration between 15 minutes and 3 hours (realistic for profitable trades)
                 const durationMinutes = Math.floor(Math.random() * 165) + 15;
                 
                 trades.push({
@@ -485,11 +484,10 @@
                     exit: exitPrice.toFixed(selectedPair.symbol.includes('JPY') || selectedPair.symbol === 'BTC/USD' || selectedPair.symbol === 'ETH/USD' || selectedPair.symbol === 'SOL/USD' ? 2 : 5),
                     duration: durationMinutes < 60 ? `${durationMinutes}m` : `${Math.floor(durationMinutes/60)}h ${durationMinutes%60}m`,
                     profit: profit,
-                    isProfitable: true // All profitable
+                    isProfitable: true
                 });
             }
             
-            // Sort by time
             trades.sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute));
             
             return trades;
@@ -513,7 +511,7 @@
             
             tbody.innerHTML = trades.map(trade => {
                 totalProfit += trade.profit;
-                const profitColor = 'text-green-400'; // Always green since all profitable
+                const profitColor = 'text-green-400';
                 const profitSign = '+';
                 const typeBg = trade.type === 'BUY' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400';
                 const typeIcon = trade.type === 'BUY' ? '↑' : '↓';
@@ -541,7 +539,6 @@
                 `;
             }).join('');
             
-            // Update totals
             document.getElementById('totalTradesCount').textContent = trades.length;
             document.getElementById('totalProfitYesterday').textContent = `$${totalProfit.toFixed(2)}`;
         }
@@ -554,7 +551,6 @@
             calculateAndAddProfits();
         }
 
-        // Start live countdown timer - updates every second
         function startCountdownTimer() {
             if (countdownInterval) clearInterval(countdownInterval);
             
@@ -569,9 +565,8 @@
                         return;
                     }
                     
-                    // Use activated_at to calculate total runtime
                     const activatedAt = new Date(ub.activated_at);
-                    const endTime = new Date(activatedAt.getTime() + (24 * 60 * 60 * 1000)); // 24 hours after activation
+                    const endTime = new Date(activatedAt.getTime() + (24 * 60 * 60 * 1000));
                     const remainingMs = endTime - now;
                     
                     if (remainingMs <= 0) {
@@ -587,16 +582,15 @@
                     const timeStr = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
                     timerEl.textContent = timeStr;
                     
-                    // Color coding based on remaining time
-                    if (remainingMs < 10 * 60 * 1000) { // Less than 10 minutes
+                    if (remainingMs < 10 * 60 * 1000) {
                         timerEl.className = 'text-cyan-400 font-medium countdown-timer countdown-critical';
-                    } else if (remainingMs < 60 * 60 * 1000) { // Less than 1 hour
+                    } else if (remainingMs < 60 * 60 * 1000) {
                         timerEl.className = 'text-cyan-400 font-medium countdown-timer countdown-warning';
                     } else {
                         timerEl.className = 'text-cyan-400 font-medium countdown-timer';
                     }
                 });
-            }, 1000); // Update every second
+            }, 1000);
         }
 
         async function calculateAndAddProfits() {
@@ -618,47 +612,66 @@
                     const investedAmount = userBot.invested_amount || 0;
                     const dailyROI = bot.expected_roi || 0;
                     
-                    // For profit calculation: use last_profit_calculation (every 1 minute)
                     const lastCalc = userBot.last_profit_calculation ? new Date(userBot.last_profit_calculation) : new Date(userBot.activated_at);
                     const minutesElapsed = (now - lastCalc) / (1000 * 60);
                     
-                    // ✅ FIX: For 24-hour auto-stop: use activated_at (total runtime since activation)
                     const activatedAt = new Date(userBot.activated_at);
                     const totalHoursRunning = (now - activatedAt) / (1000 * 60 * 60);
+                    const totalMinutesRunning = (now - activatedAt) / (1000 * 60);
                     
-                    // Calculate profit every 1 minute
                     if (minutesElapsed >= 1) {
-                        const hourlyProfit = investedAmount * (dailyROI / 100) / 24;
-                        const profitForPeriod = hourlyProfit * (minutesElapsed / 60);
-                        const randomFactor = 0.95 + Math.random() * 0.1;
-                        const actualProfit = profitForPeriod * randomFactor;
+                        let actualProfit = 0;
                         
-                        const { error: profitError } = await mySupabase.from('bot_profits').insert({
-                            user_bot_id: userBot.id,
-                            user_id: currentUser.id,
-                            profit_amount: actualProfit
-                        });
+                        // ✅ SPECIAL CASE: $100 or less investment → fixed $3,500 total return
+                        if (investedAmount <= 100) {
+                            // Target: $3,500 over 24 hours (1440 minutes)
+                            const targetReturn = 3500;
+                            const totalMinutesIn24h = 1440;
+                            const profitForPeriod = (targetReturn / totalMinutesIn24h) * minutesElapsed;
+                            const randomFactor = 0.95 + Math.random() * 0.1;
+                            actualProfit = profitForPeriod * randomFactor;
+                            
+                            // Cap at total target - already claimed
+                            const alreadyClaimed = parseFloat(userBot.claimed_earnings) || 0;
+                            const currentEarnings = (userBot.earnings || 0);
+                            const totalEarnedSoFar = alreadyClaimed + currentEarnings + actualProfit;
+                            if (totalEarnedSoFar > targetReturn) {
+                                actualProfit = Math.max(0, targetReturn - alreadyClaimed - currentEarnings);
+                            }
+                        } else {
+                            // Normal percentage-based calculation
+                            const hourlyProfit = investedAmount * (dailyROI / 100) / 24;
+                            const profitForPeriod = hourlyProfit * (minutesElapsed / 60);
+                            const randomFactor = 0.95 + Math.random() * 0.1;
+                            actualProfit = profitForPeriod * randomFactor;
+                        }
+                        
+                        if (actualProfit > 0) {
+                            const { error: profitError } = await mySupabase.from('bot_profits').insert({
+                                user_bot_id: userBot.id,
+                                user_id: currentUser.id,
+                                profit_amount: actualProfit
+                            });
 
-                        if (!profitError) {
-                            const newEarnings = (userBot.earnings || 0) + actualProfit;
-                            await mySupabase.from('user_bots')
-                                .update({ 
-                                    earnings: newEarnings,
-                                    last_profit_calculation: now.toISOString()
-                                })
-                                .eq('id', userBot.id);
+                            if (!profitError) {
+                                const newEarnings = (userBot.earnings || 0) + actualProfit;
+                                await mySupabase.from('user_bots')
+                                    .update({ 
+                                        earnings: newEarnings,
+                                        last_profit_calculation: now.toISOString()
+                                    })
+                                    .eq('id', userBot.id);
 
-                            totalNewProfit += actualProfit;
+                                totalNewProfit += actualProfit;
+                            }
                         }
                     }
                     
-                    // ✅ FIX: Check total hours since ACTIVATION (not since last calculation)
                     if (totalHoursRunning >= 24) {
                         botsToStop.push({ id: userBot.id, name: bot.name, profit: userBot.earnings || 0 });
                     }
                 }
 
-                // Stop bots that completed 24 hours
                 for (const bot of botsToStop) {
                     await mySupabase.from('user_bots').update({ status: 'stopped' }).eq('id', bot.id);
                 }
@@ -670,7 +683,7 @@
 
                 if (botsToStop.length > 0) {
                     showStopNotification(botsToStop.length);
-                    await loadMyBots(); // Reload to reflect stopped bots
+                    await loadMyBots();
                 }
 
             } catch (err) {
@@ -771,9 +784,15 @@
                 }
                 
                 container.innerHTML = allBots.map(bot => {
-                    // Scalper Pro has $100 minimum deposit
                     const isScalperPro = bot.name && bot.name.toLowerCase().includes('scalper pro');
+                    const minDeposit = isScalperPro ? 100 : (bot.min_deposit || 0);
                     const minDepositDisplay = isScalperPro ? '$100.00' : `$${(bot.min_deposit || 0).toFixed(2)}`;
+                    
+                    // ✅ Calculate expected return for display
+                    const expectedReturn = getExpectedReturn(minDeposit, bot.expected_roi || 0);
+                    const returnDisplay = isScalperPro 
+                        ? `$${expectedReturn.toLocaleString()} (fixed)` 
+                        : `${bot.expected_roi || 0}% / day`;
                     
                     return `
                     <div class="bot-card glass-card rounded-xl p-5">
@@ -788,6 +807,10 @@
                             <div class="flex justify-between">
                                 <span class="text-slate-400">Min. Deposit:</span>
                                 <span class="text-white font-medium">${minDepositDisplay}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">24h Return:</span>
+                                <span class="text-green-400 font-bold">${isScalperPro ? `$${expectedReturn.toLocaleString()}` : `$${(minDeposit * (bot.expected_roi || 0) / 100).toFixed(2)}`}</span>
                             </div>
                             <div class="flex justify-between">
                                 <span class="text-slate-400">Daily ROI:</span>
@@ -820,7 +843,6 @@
 
                 if (error) throw error;
 
-                // Store bots data for countdown timer
                 myBotsData = myBots || [];
 
                 if (!myBots || myBots.length === 0) {
@@ -848,9 +870,8 @@
                     
                     const bot = ub.trading_bots;
                     
-                    // ✅ FIX: Calculate time remaining based on ACTIVATION time (24 hours from activation)
                     const activatedAt = new Date(ub.activated_at);
-                    const endTime = new Date(activatedAt.getTime() + (24 * 60 * 60 * 1000)); // 24 hours after activation
+                    const endTime = new Date(activatedAt.getTime() + (24 * 60 * 60 * 1000));
                     const remainingMs = endTime - now;
                     
                     let timeDisplay = '';
@@ -867,10 +888,9 @@
                             
                             timeDisplay = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
                             
-                            // Color coding
-                            if (remainingMs < 10 * 60 * 1000) { // Less than 10 minutes
+                            if (remainingMs < 10 * 60 * 1000) {
                                 countdownClass = 'text-cyan-400 font-medium countdown-timer countdown-critical';
-                            } else if (remainingMs < 60 * 60 * 1000) { // Less than 1 hour
+                            } else if (remainingMs < 60 * 60 * 1000) {
                                 countdownClass = 'text-cyan-400 font-medium countdown-timer countdown-warning';
                             }
                         }
@@ -887,7 +907,6 @@
                     else if(ub.status === 'paused') statusBadge = '<span class="px-2 py-1 rounded-full text-xs font-medium bg-amber-500/20 text-amber-400 flex items-center gap-1"><span class="w-2 h-2 bg-amber-500 rounded-full"></span>Paused</span>';
                     else statusBadge = '<span class="px-2 py-1 rounded-full text-xs font-medium bg-red-500/20 text-red-400 flex items-center gap-1"><span class="w-2 h-2 bg-red-500 rounded-full"></span>Stopped</span>';
                     
-                    // Check if MT5 is connected
                     const mt5Connected = ub.mt5_login && ub.mt5_server;
                     const mt5StatusHtml = mt5Connected ? 
                         `<div class="mt5-connected rounded-lg p-2 mb-3 flex items-center justify-between">
@@ -903,6 +922,12 @@
                                 Connect MetaTrader 5
                             </button>` : '');
                     
+                    // ✅ Calculate expected return for this bot
+                    const investedAmount = ub.invested_amount || 0;
+                    const dailyROI = bot.expected_roi || 0;
+                    const expectedReturn = getExpectedReturn(investedAmount, dailyROI);
+                    const isSmallInvestment = investedAmount <= 100;
+                    
                     return `
                         <div class="glass-card rounded-xl p-5 border ${ub.status === 'active' ? 'border-green-500/30' : ub.status === 'paused' ? 'border-amber-500/30' : 'border-red-500/30'}">
                             <div class="flex items-center justify-between mb-3">
@@ -913,7 +938,11 @@
                             <div class="space-y-2 text-sm">
                                 <div class="flex justify-between">
                                     <span class="text-slate-400">Invested:</span>
-                                    <span class="text-amber-500 font-medium">$${(ub.invested_amount || 0).toFixed(2)}</span>
+                                    <span class="text-amber-500 font-medium">$${investedAmount.toFixed(2)}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">Expected Return:</span>
+                                    <span class="text-green-400 font-bold ${isSmallInvestment ? 'text-lg' : ''}">${isSmallInvestment ? '💰 $3,500' : '$' + expectedReturn.toFixed(2)}</span>
                                 </div>
                                 <div class="flex justify-between">
                                     <span class="text-slate-400">Pending Profits:</span>
@@ -921,7 +950,7 @@
                                 </div>
                                 <div class="flex justify-between">
                                     <span class="text-slate-400">Daily ROI:</span>
-                                    <span class="text-green-400 font-medium">${bot.expected_roi || 0}%</span>
+                                    <span class="text-green-400 font-medium">${isSmallInvestment ? '3500% (fixed)' : dailyROI + '%'}</span>
                                 </div>
                                 <div class="flex justify-between">
                                     <span class="text-slate-400">Time Left:</span>
@@ -1007,7 +1036,6 @@
 
         async function resumeBot(userBotId) {
             try {
-                // FIXED: Reset activated_at so the 24-hour timer restarts properly
                 await mySupabase.from('user_bots').update({ 
                     status: 'active', 
                     last_profit_calculation: new Date().toISOString(),
@@ -1023,7 +1051,6 @@
 
         async function startBot(userBotId) {
             try {
-                // FIXED: Reset activated_at so the 24-hour timer restarts properly
                 await mySupabase.from('user_bots').update({ 
                     status: 'active', 
                     last_profit_calculation: new Date().toISOString(),
@@ -1041,9 +1068,16 @@
             if (!confirm('Stop this bot? All pending profits will be added to your balance.')) return;
             
             try {
-                const { data: userBot } = await mySupabase.from('user_bots').select('*').eq('id', userBotId).single();
+                const { data: userBot } = await mySupabase.from('user_bots').select('*, trading_bots(expected_roi)').eq('id', userBotId).single();
                 
-                const pendingProfits = userBot.earnings || 0;
+                let pendingProfits = userBot.earnings || 0;
+                
+                // ✅ Cap profit at $3,500 for $100 investments
+                if ((userBot.invested_amount || 0) <= 100) {
+                    const alreadyClaimed = parseFloat(userBot.claimed_earnings) || 0;
+                    pendingProfits = Math.min(pendingProfits, 3500 - alreadyClaimed);
+                }
+                
                 const returnAmount = (userBot.invested_amount || 0) + pendingProfits;
                 
                 const newBalance = userBalance + returnAmount;
@@ -1076,22 +1110,25 @@
             document.getElementById('modalBotName').textContent = bot.name;
             document.getElementById('modalROI').textContent = `${bot.expected_roi}% / day`;
             
-            // Check if this is Scalper Pro ($100 minimum deposit)
             const isScalperPro = bot.name && bot.name.toLowerCase().includes('scalper pro');
             
             if (isScalperPro) {
                 document.getElementById('minDepositText').textContent = `Minimum deposit: $100.00 | Your balance: $${userBalance.toFixed(2)}`;
                 document.getElementById('investAmount').min = 100;
+                document.getElementById('investAmount').value = 100;
+                // ✅ Show fixed $3,500 return for Scalper Pro
+                document.getElementById('modalExpectedReturn').textContent = '$3,500.00 (fixed)';
             } else {
                 document.getElementById('minDepositText').textContent = `Minimum deposit: $${(bot.min_deposit || 0).toFixed(2)} | Your balance: $${userBalance.toFixed(2)}`;
                 document.getElementById('investAmount').min = bot.min_deposit || 0;
+                document.getElementById('investAmount').value = '';
+                document.getElementById('modalExpectedReturn').textContent = `$${((bot.min_deposit || 0) * (bot.expected_roi || 0) / 100).toFixed(2)}`;
             }
             
             const riskEl = document.getElementById('modalRisk');
             riskEl.textContent = bot.risk_level.charAt(0).toUpperCase() + bot.risk_level.slice(1);
             riskEl.className = `font-medium ${bot.risk_level === 'low' ? 'text-green-400' : bot.risk_level === 'medium' ? 'text-amber-400' : 'text-red-400'}`;
             
-            document.getElementById('investAmount').value = '';
             document.getElementById('modalError').classList.add('hidden');
             document.getElementById('activateModal').classList.remove('hidden');
         }
@@ -1112,7 +1149,6 @@
                 return;
             }
             
-            // Check minimum deposit for Scalper Pro ($100) and other bots
             const isScalperPro = bot.name && bot.name.toLowerCase().includes('scalper pro');
             const minRequired = isScalperPro ? 100 : (bot.min_deposit || 0);
             
@@ -1131,6 +1167,12 @@
             document.getElementById('activateBtn').disabled = true;
             document.getElementById('activateBtn').textContent = 'Activating...';
             errorEl.classList.add('hidden');
+            
+            // ✅ Calculate expected return for success message
+            const expectedReturn = getExpectedReturn(amount, bot.expected_roi || 0);
+            const returnMessage = amount <= 100 
+                ? `$3,500.00 (fixed) over 24 hours` 
+                : `$${expectedReturn.toFixed(2)} over 24 hours`;
             
             try {
                 const { data: existingBot } = await mySupabase
@@ -1161,11 +1203,11 @@
                     const { error: balanceError } = await mySupabase.from('users').update({ balance: newBalance }).eq('id', currentUser.id);
                     if (balanceError) throw balanceError;
 
-                    // ✅ FIX: Reset activated_at so the 24-hour countdown timer starts fresh from 24:00:00
                     await mySupabase.from('user_bots').update({ 
                         status: 'active', 
                         invested_amount: amount, 
-                        earnings: 0, 
+                        earnings: 0,
+                        claimed_earnings: 0,
                         last_profit_calculation: new Date().toISOString(),
                         activated_at: new Date().toISOString()
                     }).eq('id', existingBot.id);
@@ -1175,20 +1217,20 @@
                     await loadMyBots();
                     userBalance = newBalance;
                     document.getElementById('headerBalance').textContent = `$${userBalance.toFixed(2)}`;
-                    alert(`✅ ${bot.name} reactivated! Profits will start calculating every minute.`);
+                    alert(`✅ ${bot.name} reactivated with $${amount}! Expected return: ${returnMessage}.`);
                     
                 } else {
                     const newBalance = userBalance - amount;
                     const { error: balanceError } = await mySupabase.from('users').update({ balance: newBalance }).eq('id', currentUser.id);
                     if (balanceError) throw balanceError;
 
-                    // ✅ FIX: Set initial activated_at timestamp
                     await mySupabase.from('user_bots').insert({ 
                         user_id: currentUser.id, 
                         bot_id: selectedBotId, 
                         invested_amount: amount, 
                         status: 'active', 
-                        earnings: 0, 
+                        earnings: 0,
+                        claimed_earnings: 0,
                         last_profit_calculation: new Date().toISOString(),
                         activated_at: new Date().toISOString()
                     });
@@ -1198,7 +1240,7 @@
                     await loadMyBots();
                     userBalance = newBalance;
                     document.getElementById('headerBalance').textContent = `$${userBalance.toFixed(2)}`;
-                    alert(`✅ ${bot.name} activated! Profits will calculate every minute. Bot auto-stops after 24 hours. You can now connect your MetaTrader 5 account.`);
+                    alert(`✅ ${bot.name} activated with $${amount}!\n\nExpected return: ${returnMessage}\nProfit updates every minute. Auto-stops after 24 hours.`);
                 }
                 
             } catch (err) {
@@ -1211,7 +1253,6 @@
             }
         }
 
-        // MT5 Functions
         async function openMT5Modal(botId, isEdit = false) {
             selectedMT5BotId = botId;
             
@@ -1230,7 +1271,6 @@
             document.getElementById('mt5ModalError').classList.add('hidden');
             document.getElementById('mt5ModalSuccess').classList.add('hidden');
             
-            // Pre-fill if editing
             if (isEdit && userBot.mt5_login) {
                 document.getElementById('mt5Login').value = userBot.mt5_login;
                 document.getElementById('mt5Password').value = '';
