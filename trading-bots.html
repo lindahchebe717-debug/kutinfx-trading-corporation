@@ -408,8 +408,13 @@
             // Use date as seed for consistent daily results
             const dateSeed = date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
             
-            // Pairs - mostly XAU/USD (70%) with some others (30%)
-            const pairs = [
+            // Check if yesterday was a weekend (Saturday = 6, Sunday = 0)
+            // Forex markets are closed on weekends, so we show crypto pairs instead
+            const yesterdayDay = date.getDay();
+            const isWeekend = yesterdayDay === 0 || yesterdayDay === 6;
+            
+            // Forex pairs (used on weekdays when forex markets are open)
+            const forexPairs = [
                 { symbol: 'XAU/USD', basePrice: 2650, volatility: 30, weight: 70 },
                 { symbol: 'EUR/USD', basePrice: 1.0850, volatility: 0.0050, weight: 10 },
                 { symbol: 'GBP/USD', basePrice: 1.2650, volatility: 0.0060, weight: 8 },
@@ -417,11 +422,23 @@
                 { symbol: 'AUD/USD', basePrice: 0.6550, volatility: 0.0040, weight: 5 }
             ];
             
+            // Crypto pairs (used on weekends when forex markets are closed)
+            const cryptoPairs = [
+                { symbol: 'BTC/USD', basePrice: 95000, volatility: 1500, weight: 50 },
+                { symbol: 'ETH/USD', basePrice: 3400, volatility: 80, weight: 25 },
+                { symbol: 'SOL/USD', basePrice: 185, volatility: 8, weight: 10 },
+                { symbol: 'XRP/USD', basePrice: 2.15, volatility: 0.08, weight: 8 },
+                { symbol: 'ADA/USD', basePrice: 0.95, volatility: 0.04, weight: 7 }
+            ];
+            
+            // Select pairs based on whether yesterday was a weekend
+            const pairs = isWeekend ? cryptoPairs : forexPairs;
+            
             const trades = [];
             const numTrades = 25 + Math.floor(Math.random() * 15); // 25-40 trades
             
             for (let i = 0; i < numTrades; i++) {
-                // Weighted random pair selection (70% XAU/USD)
+                // Weighted random pair selection
                 const rand = Math.random() * 100;
                 let cumulative = 0;
                 let selectedPair = pairs[0];
@@ -464,8 +481,8 @@
                     minute: minute,
                     pair: selectedPair.symbol,
                     type: isBuy ? 'BUY' : 'SELL',
-                    entry: entryPrice.toFixed(selectedPair.symbol.includes('JPY') ? 3 : 5),
-                    exit: exitPrice.toFixed(selectedPair.symbol.includes('JPY') ? 3 : 5),
+                    entry: entryPrice.toFixed(selectedPair.symbol.includes('JPY') || selectedPair.symbol === 'BTC/USD' || selectedPair.symbol === 'ETH/USD' || selectedPair.symbol === 'SOL/USD' ? 2 : 5),
+                    exit: exitPrice.toFixed(selectedPair.symbol.includes('JPY') || selectedPair.symbol === 'BTC/USD' || selectedPair.symbol === 'ETH/USD' || selectedPair.symbol === 'SOL/USD' ? 2 : 5),
                     duration: durationMinutes < 60 ? `${durationMinutes}m` : `${Math.floor(durationMinutes/60)}h ${durationMinutes%60}m`,
                     profit: profit,
                     isProfitable: true // All profitable
